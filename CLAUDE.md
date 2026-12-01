@@ -30,7 +30,7 @@ ansible-lint --profile min ansible/
 
 CI (`.github/workflows/ci.yml`) runs all of the above plus tflint, shellcheck and a check that README.md matches terraform-docs output.
 
-End-to-end test on AWS (`tests/e2e/`, also `.github/workflows/e2e.yml`): deploys one instance per case in `tests/e2e/main.tf`, then `run.sh` runs `check.sh` on each over SSM and prints PASS/FAIL lines. The instances clone the playbook from GitHub, so push the branch first:
+End-to-end test on AWS (`tests/e2e/`, run locally with your own AWS credentials; deliberately not in CI so GitHub gets no AWS access): deploys one instance per case in `tests/e2e/main.tf`, then `run.sh` runs `check.sh` on each over SSM and prints PASS/FAIL lines. The instances clone the playbook from GitHub, so push the branch first:
 
 ```bash
 cd tests/e2e

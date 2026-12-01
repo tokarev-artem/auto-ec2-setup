@@ -98,9 +98,8 @@ for f in "$results"/*.txt; do
   status=$(awk '/^SSM_STATUS/{print $2}' "$f")
   if [ "$n_fail" -gt 0 ] || { [ -n "$status" ] && [ "$status" != Success ]; } || [ "$n_pass" -eq 0 ]; then
     failed=1
-    echo "::group::❌ $case ($n_pass passed, $n_fail failed, ssm=${status:-n/a})"
+    echo "❌ $case ($n_pass passed, $n_fail failed, ssm=${status:-n/a})"
     cat "$f"
-    echo "::endgroup::"
   else
     echo "✅ $case ($n_pass checks passed)"
   fi

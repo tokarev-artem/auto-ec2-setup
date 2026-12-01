@@ -1,5 +1,5 @@
 # End-to-end test: deploys one instance per case, then tests/e2e/run.sh checks
-# each over SSM. Run by .github/workflows/e2e.yml, or locally:
+# each over SSM. Run it locally with your own AWS credentials:
 #
 #   cd tests/e2e
 #   terraform init
@@ -122,7 +122,7 @@ module "case" {
   source   = "../../terraform/module"
   for_each = local.cases
 
-  domain_name                 = "e2e-${each.key}-${var.run_id}" # IAM names start with e2e-; the CI role is scoped to that
+  domain_name                 = "e2e-${each.key}-${var.run_id}" # e2e- prefix makes test resources easy to spot
   vpc_id                      = var.vpc_id
   subnet_id                   = var.subnet_id
   allow_ingress_ip            = "127.0.0.1/32" # no SSH; checks run over SSM
