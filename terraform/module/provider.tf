@@ -1,4 +1,7 @@
 terraform {
+  # Cross-variable validation (php_version vs ubuntu_lts_version) needs 1.9+.
+  required_version = ">= 1.9"
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"

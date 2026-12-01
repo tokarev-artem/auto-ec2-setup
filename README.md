@@ -3,6 +3,7 @@
 
 | Name | Version |
 |------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
 ## Usage
 
@@ -73,7 +74,7 @@ The instance configures itself on first boot via an Ansible playbook delivered t
 ## Ansible provisioning
 
 ### PHP (`web_framework = "php"`)
-- Supported PHP versions: `8.3`, `8.4`, `8.5` (installed from the `ondrej/php` PPA).
+- Supported PHP versions: `8.3`, `8.4`, `8.5` (installed from the `ondrej/php` PPA on Ubuntu 22.04 and 24.04). Ubuntu 26.04 uses its own packages and supports only `8.5`.
 - `php.ini` is hardened: uploads enabled, errors hidden, dangerous functions disabled.
 - PHP-FPM socket is configured as the Nginx FastCGI upstream.
 
@@ -138,7 +139,7 @@ sudo ansible-playbook setup.yml \
 | <a name="input_instance_type"></a> [instance\_type](#input\_instance\_type) | The instance type | `string` | `"t3.medium"` | no |
 | <a name="input_mysql_databases"></a> [mysql\_databases](#input\_mysql\_databases) | List of MySQL databases and users to create. Each entry creates one database<br/>and one user with full privileges on that database. A random 20-character<br/>password is generated for each user and written to<br/>/var/www/credentials/<name>.env on the instance.<br/>Example:<br/>  mysql\_databases = [<br/>    { name = "appdb",   user = "appuser" },<br/>    { name = "testdb",  user = "testuser" }<br/>  ] | <pre>list(object({<br/>    name = string<br/>    user = string<br/>  }))</pre> | `[]` | no |
 | <a name="input_nodejs_version"></a> [nodejs\_version](#input\_nodejs\_version) | Node.js version to install via nvm when web\_framework = "nodejs" (e.g. "20" for Node.js 20 LTS) | `string` | `"20"` | no |
-| <a name="input_php_version"></a> [php\_version](#input\_php\_version) | PHP version to install | `string` | `"8.4"` | no |
+| <a name="input_php_version"></a> [php\_version](#input\_php\_version) | PHP version to install (8.3, 8.4 or 8.5). Ubuntu 26.04 uses its own PHP packages, which only provide 8.5. | `string` | `"8.4"` | no |
 | <a name="input_root_block_device"></a> [root\_block\_device](#input\_root\_block\_device) | Root block device parameters | `any` | n/a | yes |
 | <a name="input_subnet_id"></a> [subnet\_id](#input\_subnet\_id) | VPC subnet id to create the instance in | `string` | n/a | yes |
 | <a name="input_ubuntu_lts_version"></a> [ubuntu\_lts\_version](#input\_ubuntu\_lts\_version) | Ubuntu version | `string` | `"24.04"` | no |

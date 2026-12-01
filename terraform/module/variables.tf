@@ -32,8 +32,18 @@ variable "create_iam_instance_profile" {
 
 variable "php_version" {
   type        = string
-  description = "PHP version to install"
+  description = "PHP version to install (8.3, 8.4 or 8.5). Ubuntu 26.04 uses its own PHP packages, which only provide 8.5."
   default     = "8.4"
+
+  validation {
+    condition     = contains(["8.3", "8.4", "8.5"], var.php_version)
+    error_message = "php_version must be one of: \"8.3\", \"8.4\", \"8.5\"."
+  }
+
+  validation {
+    condition     = var.web_framework != "php" || var.ubuntu_lts_version != "26.04" || var.php_version == "8.5"
+    error_message = "Ubuntu 26.04 only provides PHP 8.5 (the ondrej/php PPA is not used there); set php_version = \"8.5\"."
+  }
 }
 
 variable "root_block_device" {

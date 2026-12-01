@@ -16,6 +16,10 @@
   snap:
     name: certbot
     classic: true
+  register: certbot_snap
+  until: certbot_snap is succeeded
+  retries: 5
+  delay: 20
 
 - name: Set file permissions recursively
   file:

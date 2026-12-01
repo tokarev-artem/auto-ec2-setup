@@ -78,7 +78,7 @@ content: |-
   ## Ansible provisioning
 
   ### PHP (`web_framework = "php"`)
-  - Supported PHP versions: `8.3`, `8.4`, `8.5` (installed from the `ondrej/php` PPA).
+  - Supported PHP versions: `8.3`, `8.4`, `8.5` (installed from the `ondrej/php` PPA on Ubuntu 22.04 and 24.04). Ubuntu 26.04 uses its own packages and supports only `8.5`.
   - `php.ini` is hardened: uploads enabled, errors hidden, dangerous functions disabled.
   - PHP-FPM socket is configured as the Nginx FastCGI upstream.
 
