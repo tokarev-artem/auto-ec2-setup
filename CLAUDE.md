@@ -22,7 +22,25 @@ ansible-playbook ansible/setup.yml --syntax-check
 
 # Regenerate README (from the repo root; output path is set in the config)
 terraform-docs -c .terraform-docs.yml terraform/module
+
+# Syntax-check every Ansible task file (catches unknown modules; ansible-lint does not)
+tests/ansible-syntax-check.sh
+ansible-lint --profile min ansible/
 ```
+
+CI (`.github/workflows/ci.yml`) runs all of the above plus tflint, shellcheck and a check that README.md matches terraform-docs output.
+
+End-to-end test on AWS (`tests/e2e/`, also `.github/workflows/e2e.yml`): deploys one instance per case in `tests/e2e/main.tf`, then `run.sh` runs `check.sh` on each over SSM and prints PASS/FAIL lines. The instances clone the playbook from GitHub, so push the branch first:
+
+```bash
+cd tests/e2e
+terraform init
+terraform apply -var vpc_id=... -var subnet_id=... -var ansible_repo_ref=<pushed-branch>
+./run.sh                      # results in tests/e2e/results/
+terraform destroy -var vpc_id=... -var subnet_id=...
+```
+
+When adding a module variable or playbook feature, add a case or check there.
 
 To debug a real deployment, SSH in (`ssh <ip> -l ubuntu -i <domain>.pem`) and read `/var/log/cloud-init-output.log`.
 
@@ -43,4 +61,6 @@ So:
 - `instance_type` defaults to `"t3.medium"`, and `locals.tf` treats that value as "not set". It then picks `t4g.medium` when `architecture = "arm64"`, so you can't explicitly request `t3.medium` on arm64.
 - The module writes the private key to `<domain_name>.pem` in the caller's working directory (`*.pem` is gitignored).
 - `ubuntu_lts_version` maps to a codename in `variables.tf` (`ubuntu_codenames`). Supporting a new release means adding it to both the validation list and the map.
+- Test-config caveat: a module `source` given as an absolute path is *copied* into `.terraform/modules` at init, so edits aren't picked up until `terraform get -update`. Relative paths (`../module`) are read in place.
+- Names derived from `domain_name` have AWS length limits: the IAM role/instance-profile prefix is truncated to 37 chars in `main.tf`; `backup.tf` truncates its own prefixes to 38.
 - `README.md` is generated: everything between the `BEGIN/END_AUTOMATED_TF_DOCS_BLOCK` markers comes from the `content:` field in `.terraform-docs.yml`. Edit the YAML and regenerate rather than editing the README directly.

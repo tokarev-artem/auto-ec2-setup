@@ -148,3 +148,52 @@ locals {
 
   ubuntu_codename = local.ubuntu_codenames[var.ubuntu_lts_version]
 }
+variable "create_eip" {
+  type        = bool
+  description = "Whether to allocate an Elastic IP for the instance. Without one, the public IP changes when the instance is stopped and started."
+  default     = true
+}
+
+variable "backup_s3_bucket" {
+  type        = string
+  description = "Name of an existing S3 bucket to copy the nightly MySQL backups to. Null disables S3 uploads. Requires create_iam_instance_profile = true and install_mysql = true. Configure retention with a lifecycle rule on the bucket."
+  default     = null
+
+  validation {
+    condition     = var.backup_s3_bucket == null || (var.create_iam_instance_profile && var.install_mysql)
+    error_message = "backup_s3_bucket requires create_iam_instance_profile = true and install_mysql = true."
+  }
+}
+
+variable "backup_s3_prefix" {
+  type        = string
+  description = "Key prefix for backups in backup_s3_bucket, without leading or trailing slashes. Defaults to mysql/<domain_name>."
+  default     = null
+
+  validation {
+    condition     = var.backup_s3_prefix == null || can(regex("^[^/].*[^/]$", var.backup_s3_prefix))
+    error_message = "backup_s3_prefix must not start or end with a slash."
+  }
+}
+
+variable "ebs_snapshot_retain_days" {
+  type        = number
+  description = "Take a daily snapshot of the instance's EBS volumes with Data Lifecycle Manager and keep each one for this many days. 0 disables snapshots."
+  default     = 0
+
+  validation {
+    condition     = var.ebs_snapshot_retain_days >= 0 && var.ebs_snapshot_retain_days == floor(var.ebs_snapshot_retain_days)
+    error_message = "ebs_snapshot_retain_days must be a whole number, 0 or more."
+  }
+}
+
+variable "ebs_snapshot_time" {
+  type        = string
+  description = "Daily EBS snapshot start time, in UTC (HH:MM)."
+  default     = "03:00"
+
+  validation {
+    condition     = can(regex("^([01][0-9]|2[0-3]):[0-5][0-9]$", var.ebs_snapshot_time))
+    error_message = "ebs_snapshot_time must be HH:MM in 24-hour UTC."
+  }
+}

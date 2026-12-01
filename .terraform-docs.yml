@@ -48,6 +48,10 @@ content: |-
 
       ubuntu_lts_version = "24.04"
 
+      # Off-instance backups (both optional):
+      # backup_s3_bucket         = "my-backup-bucket" # existing bucket; needs create_iam_instance_profile = true
+      # ebs_snapshot_retain_days = 7                  # daily EBS snapshots, kept 7 days
+
       root_block_device = ({
         encrypted   = true
         volume_type = "gp3"
@@ -96,7 +100,13 @@ content: |-
   - Per-database credentials are saved to `/var/www/credentials/<dbname>.env`, readable by the app's group (`www-data`, or `nodeapp` for Node.js).
   - Generated passwords are kept in `/root/.mysql-secrets/`, so re-running the playbook does not change them.
   - A read-only backup user is created automatically.
-  - A backup script is placed at `/root/bin/mysql-maint.sh` and scheduled as a midnight cron job.
+  - A backup script is placed at `/root/bin/mysql-maint.sh`. `/root/bin/mysql-backup.sh` runs it every night at midnight (UTC) and logs to `/var/log/backup.log`.
+
+  ### Backups
+  Local MySQL dumps are kept in `/Backups/mysql/` on the instance. Two optional settings add copies that survive losing the instance:
+
+  - **S3** (`backup_s3_bucket`): after each nightly dump, `/Backups/mysql/` is synced to `s3://<bucket>/<backup_s3_prefix>/` (default prefix `mysql/<domain_name>`). The bucket must already exist. The module grants the instance role write access to that prefix only. The sync never deletes from S3, so set a lifecycle rule on the bucket to expire old backups.
+  - **EBS snapshots** (`ebs_snapshot_retain_days`): a Data Lifecycle Manager policy snapshots all of the instance's volumes daily at `ebs_snapshot_time` (UTC, default `03:00`) and keeps each snapshot for the given number of days.
 
   ### Nginx
   - Virtual host config is written to `/etc/nginx/conf.d/<domain_name>.conf`.

@@ -204,10 +204,18 @@
     group: root
     mode: '0750'
 
+- name: Create backup wrapper (local dump, then optional S3 upload)
+  template:
+    src: mysql-backup.sh.j2
+    dest: /root/bin/mysql-backup.sh
+    owner: root
+    group: root
+    mode: '0750'
+
 - name: Schedule the backup
   cron:
     name: mysql backup
     minute: "0"
     hour: "0"
     user: root
-    job: "/root/bin/mysql-maint.sh -b >> /var/log/backup.log"
+    job: "/root/bin/mysql-backup.sh >> /var/log/backup.log 2>&1"

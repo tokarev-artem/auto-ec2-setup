@@ -14,3 +14,13 @@ output "ssh_key_name" {
   value       = "${var.domain_name}.pem"
   description = "SSH key name"
 }
+
+output "backup_s3_uri" {
+  value       = local.backup_s3_enabled ? "s3://${var.backup_s3_bucket}/${local.backup_s3_prefix}/" : null
+  description = "Where nightly MySQL backups are copied, or null when S3 backups are off"
+}
+
+output "dlm_policy_id" {
+  value       = local.ebs_snapshots_on ? aws_dlm_lifecycle_policy.this[0].id : null
+  description = "Data Lifecycle Manager policy that snapshots the instance daily, or null when off"
+}
