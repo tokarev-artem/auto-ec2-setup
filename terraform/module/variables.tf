@@ -157,20 +157,67 @@ variable "create_eip" {
 variable "backup_s3" {
   type = object({
     bucket = string
-    prefix = optional(string) # default: mysql/<domain_name>; no leading/trailing slash
+    prefix = optional(string) # default: <domain_name>; no leading/trailing slash
     region = optional(string) # default: the provider's region
   })
-  description = "Copy the nightly MySQL backups to an existing S3 bucket. Null disables S3 uploads. Requires create_iam_instance_profile = true and install_mysql = true. Configure retention with a lifecycle rule on the bucket."
+  description = "Copy backups to an existing S3 bucket: MySQL dumps go to <prefix>/mysql/ and file backups to <prefix>/files/. Null disables S3 uploads. Requires create_iam_instance_profile = true and install_mysql or files_backup. MySQL copies are never deleted by the instance (set a lifecycle rule on the bucket); file backups in S3 mirror the local retention."
   default     = null
 
   validation {
-    condition     = var.backup_s3 == null || (var.create_iam_instance_profile && var.install_mysql)
-    error_message = "backup_s3 requires create_iam_instance_profile = true and install_mysql = true."
+    condition     = var.backup_s3 == null || (var.create_iam_instance_profile && (var.install_mysql || var.files_backup != null))
+    error_message = "backup_s3 requires create_iam_instance_profile = true and either install_mysql = true or files_backup set."
   }
 
   validation {
     condition     = try(var.backup_s3.prefix == null, true) || can(regex("^[^/](.*[^/])?$", var.backup_s3.prefix))
     error_message = "backup_s3.prefix must not start or end with a slash."
+  }
+}
+
+variable "files_backup" {
+  type = object({
+    paths       = optional(list(string), ["/var/www/vhosts"]) # absolute paths to archive
+    exclude     = optional(list(string), [])                  # tar --exclude patterns
+    retain_days = optional(number, 14)                        # how long archives are kept
+    time        = optional(string, "01:00")                   # daily start time, UTC (HH:MM)
+  })
+  description = "Nightly tar.gz archive of the given paths (default: all web roots) into /Backups/files/. Archives older than retain_days are deleted, and the S3 copy (backup_s3) follows. Null disables file backups."
+  default     = null
+
+  validation {
+    condition     = var.files_backup == null ? true : (length(var.files_backup.paths) > 0 && alltrue([for p in var.files_backup.paths : can(regex("^/[^\\s'\"]*$", p))]))
+    error_message = "files_backup.paths must be a non-empty list of absolute paths without spaces or quotes."
+  }
+
+  validation {
+    condition     = var.files_backup == null ? true : (var.files_backup.retain_days >= 1 && var.files_backup.retain_days == floor(var.files_backup.retain_days))
+    error_message = "files_backup.retain_days must be a whole number, 1 or more."
+  }
+
+  validation {
+    condition     = var.files_backup == null ? true : can(regex("^([01][0-9]|2[0-3]):[0-5][0-9]$", var.files_backup.time))
+    error_message = "files_backup.time must be HH:MM in 24-hour UTC."
+  }
+}
+
+variable "backup_volume" {
+  type = object({
+    size      = optional(number) # GiB: create and attach a new volume
+    volume_id = optional(string) # or attach this existing volume (same availability zone as the subnet)
+    type      = optional(string, "gp3")
+    encrypted = optional(bool, true)
+  })
+  description = "Keep backups on a separate EBS volume mounted at /Backups, instead of the root disk. Set either size (new volume) or volume_id (existing volume; formatted as ext4 only if it has no filesystem). Needs a Nitro instance type (t3, t4g, ...). The module does not protect the volume from terraform destroy."
+  default     = null
+
+  validation {
+    condition     = var.backup_volume == null ? true : ((var.backup_volume.size != null) != (var.backup_volume.volume_id != null))
+    error_message = "backup_volume needs exactly one of size or volume_id."
+  }
+
+  validation {
+    condition     = try(var.backup_volume.size == null, true) ? true : (var.backup_volume.size >= 1 && var.backup_volume.size == floor(var.backup_volume.size))
+    error_message = "backup_volume.size must be a whole number of GiB."
   }
 }
 

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Nightly file backup: archive the configured paths into /Backups/files/, delete
+# archives older than the retention period, then copy to S3 when backup_s3_bucket
+# is set. Managed by Ansible.
+set -euo pipefail
+
+echo "=== $(date -u '+%Y-%m-%d %H:%M:%S') UTC files backup start"
+{% if backup_volume_id | default('', true) %}
+mountpoint -q /Backups || { echo "/Backups is not mounted; refusing to fill the root disk" >&2; exit 1; }
+{% endif %}
+
+dest=/Backups/files/{{ domain_name }}
+archive="$dest/files-$(date -u +%F).tar.gz"
+part="$archive.part"
+mkdir -p "$dest"
+chmod 0700 "$dest"
+trap 'rm -f "$part"' EXIT
+
+# tar exits 1 when a file changed while it was being read (normal for a live
+# site); anything above that is a real failure.
+rc=0
+tar -czf "$part" -C / \
+{% for pattern in files_backup_exclude | default([], true) %}
+  --exclude={{ pattern | quote }} \
+{% endfor %}
+  -- {% for path in files_backup_paths %}{{ (path | regex_replace('^/', '')) | quote }} {% endfor %}
+  || rc=$?
+if [ "$rc" -gt 1 ]; then
+  echo "tar failed with exit code $rc" >&2
+  exit "$rc"
+fi
+gzip -t "$part"
+mv -f "$part" "$archive"
+echo "created $archive ($(du -h "$archive" | cut -f1))"
+
+# Keep archives from the last {{ files_backup_retain_days }} day(s)
+find "$dest" -maxdepth 1 -name 'files-*.tar.gz' -mtime +{{ (files_backup_retain_days | int) - 1 }} -print -delete
+{% if backup_s3_bucket | default(none) %}
+
+s3_files="s3://{{ backup_s3_bucket }}/{{ backup_s3_prefix }}/files/"
+echo "=== uploading to $s3_files"
+/usr/local/bin/aws s3 sync "$dest/" "$s3_files" --exclude '*.part' \
+  --region "{{ backup_s3_region }}" --only-show-errors --no-progress
+
+# Expire old copies by their age in S3 (not by what is on the local disk, so a
+# replaced or empty backup volume never wipes the history).
+cutoff=$(date -u -d '{{ files_backup_retain_days }} days ago' +%Y-%m-%dT%H:%M:%S)
+/usr/local/bin/aws s3api list-objects-v2 --bucket "{{ backup_s3_bucket }}" \
+  --prefix "{{ backup_s3_prefix }}/files/" --region "{{ backup_s3_region }}" \
+  --query "Contents[?LastModified<'$cutoff'].Key" --output json |
+  jq -r '.[]?' |
+  while read -r key; do
+    echo "expiring s3://{{ backup_s3_bucket }}/$key"
+    /usr/local/bin/aws s3 rm "s3://{{ backup_s3_bucket }}/$key" --region "{{ backup_s3_region }}" --only-show-errors
+  done
+{% endif %}
+echo "=== $(date -u '+%Y-%m-%d %H:%M:%S') UTC files backup done"

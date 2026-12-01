@@ -56,6 +56,19 @@ provider "aws" {
   }
 }
 
+# An existing volume, to test backup_volume = { volume_id = ... }
+data "aws_subnet" "this" {
+  id = var.subnet_id
+}
+
+resource "aws_ebs_volume" "existing_backup" {
+  availability_zone = data.aws_subnet.this.availability_zone
+  size              = 5
+  type              = "gp3"
+  encrypted         = true
+  tags              = { Name = "e2e-existing-backup-${var.run_id}" }
+}
+
 resource "aws_s3_bucket" "backups" {
   bucket_prefix = "auto-ec2-e2e-"
   force_destroy = true
@@ -74,6 +87,8 @@ locals {
     mysql_databases          = []
     backup_s3                = false
     ebs_snapshot_retain_days = 0
+    files_backup             = null
+    backup_volume            = null
   }
 
   # One instance per case. Together they cover every web_framework, every
@@ -84,6 +99,8 @@ locals {
       mysql_databases          = [{ name = "appdb", user = "appuser" }, { name = "testdb", user = "testuser" }]
       backup_s3                = true
       ebs_snapshot_retain_days = 1
+      files_backup             = { retain_days = 3, exclude = ["*.skip"] }
+      backup_volume            = { size = 10 }
     })
     php85-u24-arm = merge(local.defaults, {
       architecture    = "arm64"
@@ -114,6 +131,9 @@ locals {
       ubuntu_lts_version = "22.04"
       web_framework      = "static"
       install_mysql      = false
+      backup_s3          = true
+      files_backup       = {}
+      backup_volume      = { volume_id = aws_ebs_volume.existing_backup.id }
     })
   }
 }
@@ -142,6 +162,8 @@ module "case" {
   mysql_databases          = each.value.mysql_databases
   backup_s3                = each.value.backup_s3 ? { bucket = aws_s3_bucket.backups.bucket } : null
   ebs_snapshot_retain_days = each.value.ebs_snapshot_retain_days
+  files_backup             = each.value.files_backup
+  backup_volume            = each.value.backup_volume
 }
 
 output "instances" {

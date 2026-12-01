@@ -54,6 +54,7 @@ So:
 - **Ansible changes only take effect on new instances after they are pushed to GitHub on the ref the instance clones (`main` by default).** The playbook is never uploaded from the local checkout, so local edits or edits on `main` alone won't reach instances.
 - A new Terraform variable that Ansible needs must be added in three places: `variables.tf`, the `templatefile()` vars / `extra_vars_json` in `locals.tf`, and the Ansible tasks or templates. Node.js-only vars are sent as `null` unless `web_framework == "nodejs"`. The `set_fact` defaults in `tasks/main.yml` are the fallback for those.
 - A new `web_framework` value needs: the validation list in `variables.tf`, a `nginx-<name>.conf.j2` template, and a branch in `tasks/main.yml` if it needs a runtime.
+- Backups: `files_backup` (tar.gz of web roots), `backup_volume` (separate EBS volume at `/Backups`) and `backup_s3` (`<prefix>/mysql/`, `<prefix>/files/`) are all opt-in; the instance only gets S3 delete rights under `files/`, and S3 expiry of files is by object age, never by mirroring local state (an empty replacement volume must not wipe history).
 - MySQL passwords come from Ansible's `password` lookup backed by files in `/root/.mysql-secrets/`, so re-running the playbook keeps them. Don't switch back to `/dev/null`: with the `caching_sha2_password` plugin, `mysql_user` re-applies the password on every run.
 
 ## Gotchas

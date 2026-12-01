@@ -1,0 +1,22 @@
+- name: Create backup directory for scripts
+  file:
+    path: /root/bin/
+    owner: root
+    group: root
+    state: directory
+
+- name: Create file backup script
+  template:
+    src: files-backup.sh.j2
+    dest: /root/bin/files-backup.sh
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Schedule the file backup
+  cron:
+    name: files backup
+    minute: "{{ files_backup_minute | default(0, true) }}"
+    hour: "{{ files_backup_hour | default(1, true) }}"
+    user: root
+    job: "/root/bin/files-backup.sh >> /var/log/backup.log 2>&1"

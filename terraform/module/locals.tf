@@ -40,6 +40,17 @@ locals {
       backup_s3_bucket = local.backup_s3_bucket
       backup_s3_prefix = local.backup_s3_prefix
       backup_s3_region = local.backup_s3_region
+
+      # Local backup volume (null when not used), found on the instance by its ID
+      backup_volume_id = local.backup_volume_id
+
+      # File backups
+      files_backup_enabled     = local.files_backup_on
+      files_backup_paths       = local.files_backup_on ? var.files_backup.paths : []
+      files_backup_exclude     = local.files_backup_on ? var.files_backup.exclude : []
+      files_backup_retain_days = local.files_backup_on ? var.files_backup.retain_days : null
+      files_backup_hour        = local.files_backup_on ? tonumber(split(":", var.files_backup.time)[0]) : null
+      files_backup_minute      = local.files_backup_on ? tonumber(split(":", var.files_backup.time)[1]) : null
     })
   })
 }

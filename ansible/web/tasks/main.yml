@@ -15,5 +15,11 @@
 
 - include_tasks: nginx.yml
 
+- include_tasks: backup_volume.yml
+  when: backup_volume_id | default('', true) != ''
+
 - include_tasks: mysql.yml
   when: install_mysql | bool
+
+- include_tasks: files_backup.yml
+  when: files_backup_enabled | default(false, true) | bool

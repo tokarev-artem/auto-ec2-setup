@@ -4,11 +4,14 @@
 set -euo pipefail
 
 echo "=== $(date -u '+%Y-%m-%d %H:%M:%S') UTC backup start"
+{% if backup_volume_id | default('', true) %}
+mountpoint -q /Backups || { echo "/Backups is not mounted; refusing to fill the root disk" >&2; exit 1; }
+{% endif %}
 /root/bin/mysql-maint.sh -b
 {% if backup_s3_bucket | default(none) %}
 
-echo "=== uploading to s3://{{ backup_s3_bucket }}/{{ backup_s3_prefix }}/"
-/usr/local/bin/aws s3 sync /Backups/mysql/ "s3://{{ backup_s3_bucket }}/{{ backup_s3_prefix }}/" \
+echo "=== uploading to s3://{{ backup_s3_bucket }}/{{ backup_s3_prefix }}/mysql/"
+/usr/local/bin/aws s3 sync /Backups/mysql/ "s3://{{ backup_s3_bucket }}/{{ backup_s3_prefix }}/mysql/" \
   --region "{{ backup_s3_region }}" --only-show-errors --no-progress
 {% endif %}
 echo "=== $(date -u '+%Y-%m-%d %H:%M:%S') UTC backup done"

@@ -50,6 +50,8 @@ content: |-
 
       # Off-instance backups (both optional):
       # backup_s3                = { bucket = "my-backup-bucket" } # existing bucket; needs create_iam_instance_profile = true
+      # files_backup             = { retain_days = 30 } # nightly tar.gz of /var/www/vhosts, kept 30 days
+      # backup_volume            = { size = 50 }        # keep /Backups on a separate 50 GiB EBS volume
       # ebs_snapshot_retain_days = 7                  # daily EBS snapshots, kept 7 days
 
       root_block_device = ({
@@ -103,10 +105,14 @@ content: |-
   - A backup script is placed at `/root/bin/mysql-maint.sh`. `/root/bin/mysql-backup.sh` runs it every night at midnight (UTC) and logs to `/var/log/backup.log`.
 
   ### Backups
-  Local MySQL dumps are kept in `/Backups/mysql/` on the instance. Two optional settings add copies that survive losing the instance:
+  Everything is opt-in. Local copies live under `/Backups/` on the instance: MySQL dumps in `/Backups/mysql/`, file archives in `/Backups/files/<domain_name>/`. Both jobs log to `/var/log/backup.log`.
 
-  - **S3** (`backup_s3 = { bucket = "...", prefix = "...", region = "..." }`; `prefix` and `region` are optional): after each nightly dump, `/Backups/mysql/` is synced to `s3://<bucket>/<prefix>/` (default prefix `mysql/<domain_name>`, default region the provider's). The bucket must already exist. The module grants the instance role write access to that prefix only. The sync never deletes from S3, so set a lifecycle rule on the bucket to expire old backups.
-  - **EBS snapshots** (`ebs_snapshot_retain_days`): a Data Lifecycle Manager policy snapshots all of the instance's volumes daily at `ebs_snapshot_time` (UTC, default `03:00`) and keeps each snapshot for the given number of days.
+  - **File backups** (`files_backup`): a nightly `files-<date>.tar.gz` of `paths` (default `/var/www/vhosts`, i.e. every web root), minus any `exclude` patterns. Archives older than `retain_days` (default 14) are deleted. The job runs at `time` (UTC, default `01:00`, after the MySQL dump).
+  - **Backup volume** (`backup_volume`): keep `/Backups` on its own EBS volume instead of the root disk. Use `{ size = 50 }` to create one, or `{ volume_id = "vol-..." }` to attach an existing one in the subnet's availability zone (it is formatted as ext4 only if it has no filesystem, so existing data is kept). The backup jobs refuse to run if the volume isn't mounted, so they never fill the root disk. Needs a Nitro instance type (`t3`, `t4g`, ...). The module does not protect the volume from `terraform destroy`.
+  - **S3** (`backup_s3 = { bucket = "...", prefix = "...", region = "..." }`; `prefix` and `region` are optional): after each run, MySQL dumps are synced to `s3://<bucket>/<prefix>/mysql/` and file archives to `s3://<bucket>/<prefix>/files/` (default prefix `<domain_name>`, default region the provider's). The bucket must already exist. The module grants the instance role access to that prefix only. File archives in S3 expire after `files_backup.retain_days`, judged by their age in S3. MySQL copies are never deleted by the instance, so set a lifecycle rule on the bucket for them.
+  - **EBS snapshots** (`ebs_snapshot_retain_days`): a Data Lifecycle Manager policy snapshots all of the instance's volumes (including a backup volume) daily at `ebs_snapshot_time` (UTC, default `03:00`) and keeps each snapshot for the given number of days.
+
+  To restore files, copy the archive back (from `/Backups/files/` or `aws s3 cp`) and extract it from `/`: `tar xzf files-<date>.tar.gz -C /`.
 
   ### Nginx
   - Virtual host config is written to `/etc/nginx/conf.d/<domain_name>.conf`.

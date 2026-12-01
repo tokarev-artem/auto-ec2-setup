@@ -1,0 +1,32 @@
+# Mounts the EBS volume that Terraform attached (backup_volume) at /Backups.
+# Nitro instances expose a volume under /dev/disk/by-id by its volume ID.
+- name: Work out the backup volume device
+  set_fact:
+    backup_device: "/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_{{ backup_volume_id | replace('-', '') }}"
+
+# Terraform attaches the volume after the instance starts, so it may not be here yet.
+- name: Wait for the backup volume to be attached
+  wait_for:
+    path: "{{ backup_device }}"
+    timeout: 900
+
+# Only creates a filesystem if the device has none, so an existing volume keeps its data.
+- name: Create a filesystem on the backup volume
+  community.general.filesystem:
+    fstype: ext4
+    dev: "{{ backup_device }}"
+
+- name: Mount the backup volume at /Backups
+  ansible.posix.mount:
+    path: /Backups
+    src: "{{ backup_device }}"
+    fstype: ext4
+    opts: defaults,nofail
+    state: mounted
+
+- name: Restrict /Backups to root
+  file:
+    path: /Backups
+    owner: root
+    group: root
+    mode: '0750'
