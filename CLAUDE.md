@@ -29,7 +29,7 @@ To debug a real deployment, SSH in (`ssh <ip> -l ubuntu -i <domain>.pem`) and re
 ## How the pieces connect
 
 1. `terraform/module/locals.tf` renders `cloud_init.sh.tpl` with `templatefile()`, turning module variables into two JSON blobs: `extra_vars_json` (domain, framework, versions) and `mysql_databases`.
-2. That script becomes the instance's `user_data`. On boot it installs Ansible, **clones this repo from GitHub at `var.ansible_repo_ref` (default `main`)**, writes the JSON blobs to `/tmp/*.json` and runs `ansible-playbook setup.yml --extra-vars @...`.
+2. That script becomes the instance's `user_data`. On boot it installs Ansible, **clones this repo from GitHub at `var.ansible_repo_ref` (default `main`)**, writes the JSON blobs to `/root/auto-ec2-setup-vars/*.json` (kept so the playbook can be re-run) and runs `ansible-playbook setup.yml --extra-vars @...`.
 3. `ansible/web/tasks/main.yml` dispatches on `web_framework` and `install_mysql`. `nginx.yml` picks the vhost template by name: `templates/nginx-{{ web_framework }}.conf.j2`.
 
 So:

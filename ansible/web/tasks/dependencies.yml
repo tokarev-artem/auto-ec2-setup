@@ -8,6 +8,7 @@
     - software-properties-common
     - net-tools
     - zip
+    - bzip2 # used by the MySQL backup script to compress dumps
     state: present
     update_cache: true
     

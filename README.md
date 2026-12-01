@@ -107,6 +107,15 @@ If provisioning fails, review the cloud-init log:
 cat /var/log/cloud-init-output.log
 ```
 
+To re-run the playbook on the instance (safe to repeat; generated passwords are kept):
+
+```bash
+cd /root/auto-ec2-setup/ansible
+sudo ansible-playbook setup.yml \
+  -e @/root/auto-ec2-setup-vars/extra_vars.json \
+  -e @/root/auto-ec2-setup-vars/mysql_vars.json
+```
+
 ## Resources
 
 | Name | Type |
