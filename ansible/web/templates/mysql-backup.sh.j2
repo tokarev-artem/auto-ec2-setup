@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Nightly backup: dump every database locally with mysql-maint.sh, then copy
+# /Backups/mysql/ to S3 when backup_s3_bucket is set. Managed by Ansible.
+set -euo pipefail
+
+echo "=== $(date -u '+%Y-%m-%d %H:%M:%S') UTC backup start"
+/root/bin/mysql-maint.sh -b
+{% if backup_s3_bucket | default(none) %}
+
+echo "=== uploading to s3://{{ backup_s3_bucket }}/{{ backup_s3_prefix }}/"
+/usr/local/bin/aws s3 sync /Backups/mysql/ "s3://{{ backup_s3_bucket }}/{{ backup_s3_prefix }}/" \
+  --region "{{ backup_s3_region }}" --only-show-errors --no-progress
+{% endif %}
+echo "=== $(date -u '+%Y-%m-%d %H:%M:%S') UTC backup done"

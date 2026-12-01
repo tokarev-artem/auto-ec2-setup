@@ -9,3 +9,9 @@
   service:
     name: nginx
     state: restarted
+
+- name: Restart nodejs
+  systemd:
+    name: nodejs
+    state: restarted
+    daemon_reload: true

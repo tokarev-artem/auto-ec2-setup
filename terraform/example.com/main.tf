@@ -12,7 +12,7 @@ module "ec2" {
   architecture = "arm64"
   # instance_type = "t3.medium" # uncomment to override the auto-resolved type
 
-  # Web framework: "php" (default), "nodejs", "proxy" or "static"
+  # Web framework: "php" (default), "nodejs" or "static"
   web_framework = "php"
   php_version   = "8.4"
 
@@ -23,7 +23,8 @@ module "ec2" {
 
   # MySQL: set install_mysql = false to skip MySQL entirely.
   # mysql_databases defines which databases and users to create.
-  # Random password will be set.
+  # A random password is generated for each user and saved to
+  # /var/www/credentials/<name>.env on the instance.
   install_mysql = true
   mysql_databases = [
     { name = "appdb", user = "appuser" },

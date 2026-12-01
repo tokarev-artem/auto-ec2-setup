@@ -4,6 +4,7 @@ variable "domain_name" {
 }
 
 variable "instance_type" {
+  type        = string
   default     = "t3.medium"
   description = "The instance type"
 }
@@ -14,6 +15,7 @@ variable "vpc_id" {
 }
 
 variable "subnet_id" {
+  type        = string
   description = "VPC subnet id to create the instance in"
 }
 
@@ -30,8 +32,18 @@ variable "create_iam_instance_profile" {
 
 variable "php_version" {
   type        = string
-  description = "PHP version to install"
+  description = "PHP version to install (8.3, 8.4 or 8.5). Ubuntu 26.04 uses its own PHP packages, which only provide 8.5."
   default     = "8.4"
+
+  validation {
+    condition     = contains(["8.3", "8.4", "8.5"], var.php_version)
+    error_message = "php_version must be one of: \"8.3\", \"8.4\", \"8.5\"."
+  }
+
+  validation {
+    condition     = var.web_framework != "php" || var.ubuntu_lts_version != "26.04" || var.php_version == "8.5"
+    error_message = "Ubuntu 26.04 only provides PHP 8.5 (the ondrej/php PPA is not used there); set php_version = \"8.5\"."
+  }
 }
 
 variable "root_block_device" {
@@ -88,8 +100,9 @@ variable "mysql_databases" {
   }))
   description = <<-EOT
     List of MySQL databases and users to create. Each entry creates one database
-    and one user with full privileges on that database.
-    If password is omitted or empty, a random 20-character password is generated.
+    and one user with full privileges on that database. A random 20-character
+    password is generated for each user and written to
+    /var/www/credentials/<name>.env on the instance.
     Example:
       mysql_databases = [
         { name = "appdb",   user = "appuser" },
@@ -97,6 +110,22 @@ variable "mysql_databases" {
       ]
   EOT
   default     = []
+
+  validation {
+    condition     = length(distinct([for db in var.mysql_databases : db.name])) == length(var.mysql_databases)
+    error_message = "Each mysql_databases entry must use a unique database name."
+  }
+
+  validation {
+    condition     = length(distinct([for db in var.mysql_databases : db.user])) == length(var.mysql_databases)
+    error_message = "Each mysql_databases entry must use a unique user (a user's privileges are replaced by the last entry that names it)."
+  }
+}
+
+variable "ansible_repo_ref" {
+  type        = string
+  description = "Git branch or tag of this repository that the instance clones on first boot to run the Ansible playbook. Pin to a tag for reproducible builds."
+  default     = "main"
 }
 
 variable "ubuntu_lts_version" {
@@ -118,4 +147,51 @@ locals {
   }
 
   ubuntu_codename = local.ubuntu_codenames[var.ubuntu_lts_version]
+}
+variable "create_eip" {
+  type        = bool
+  description = "Whether to allocate an Elastic IP for the instance. Without one, the public IP changes when the instance is stopped and started."
+  default     = true
+}
+
+variable "backup_s3" {
+  type = object({
+    bucket = string
+    prefix = optional(string) # default: mysql/<domain_name>; no leading/trailing slash
+    region = optional(string) # default: the provider's region
+  })
+  description = "Copy the nightly MySQL backups to an existing S3 bucket. Null disables S3 uploads. Requires create_iam_instance_profile = true and install_mysql = true. Configure retention with a lifecycle rule on the bucket."
+  default     = null
+
+  validation {
+    condition     = var.backup_s3 == null || (var.create_iam_instance_profile && var.install_mysql)
+    error_message = "backup_s3 requires create_iam_instance_profile = true and install_mysql = true."
+  }
+
+  validation {
+    condition     = try(var.backup_s3.prefix == null, true) || can(regex("^[^/](.*[^/])?$", var.backup_s3.prefix))
+    error_message = "backup_s3.prefix must not start or end with a slash."
+  }
+}
+
+variable "ebs_snapshot_retain_days" {
+  type        = number
+  description = "Take a daily snapshot of the instance's EBS volumes with Data Lifecycle Manager and keep each one for this many days. 0 disables snapshots."
+  default     = 0
+
+  validation {
+    condition     = var.ebs_snapshot_retain_days >= 0 && var.ebs_snapshot_retain_days == floor(var.ebs_snapshot_retain_days)
+    error_message = "ebs_snapshot_retain_days must be a whole number, 0 or more."
+  }
+}
+
+variable "ebs_snapshot_time" {
+  type        = string
+  description = "Daily EBS snapshot start time, in UTC (HH:MM)."
+  default     = "03:00"
+
+  validation {
+    condition     = can(regex("^([01][0-9]|2[0-3]):[0-5][0-9]$", var.ebs_snapshot_time))
+    error_message = "ebs_snapshot_time must be HH:MM in 24-hour UTC."
+  }
 }

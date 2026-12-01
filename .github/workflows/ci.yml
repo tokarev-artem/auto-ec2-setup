@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.3
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+
+      - name: terraform validate
+        run: |
+          for dir in terraform/module terraform/example.com tests/e2e; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.54.0
+
+      - name: tflint
+        run: tflint --chdir=terraform/module --format=compact
+
+      - name: README is up to date
+        run: |
+          curl -sSLo terraform-docs.tar.gz https://github.com/terraform-docs/terraform-docs/releases/download/v0.19.0/terraform-docs-v0.19.0-linux-amd64.tar.gz
+          tar -xzf terraform-docs.tar.gz terraform-docs
+          ./terraform-docs -c .terraform-docs.yml terraform/module
+          git diff --exit-code README.md || {
+            echo "::error::README.md is out of date. Run: terraform-docs -c .terraform-docs.yml terraform/module"
+            exit 1
+          }
+
+  ansible:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The full `ansible` package includes community.mysql, as on the instances.
+      - run: pip install ansible ansible-lint
+
+      # ansible-lint skips modules it can't resolve, so this check catches
+      # unknown modules (e.g. a wrong collection name) in every task file.
+      - name: Syntax-check every task file
+        run: tests/ansible-syntax-check.sh
+
+      - name: ansible-lint
+        run: ansible-lint --profile min ansible/
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck tests/ansible-syntax-check.sh tests/e2e/*.sh

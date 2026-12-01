@@ -6,7 +6,6 @@
 - name: Define PHP packaging strategy
   set_fact:
     php_pkg_prefix: "php{{ php_version }}-"
-    php_base_pkg: "php"
 
 - name: Add ondrej/php PPA repository
   deb822_repository:
@@ -22,7 +21,6 @@
 - name: Build PHP package list
   set_fact:
     php_packages:
-      - "{{ php_base_pkg }}"
       - "{{ php_pkg_prefix }}cli"
       - "{{ php_pkg_prefix }}fpm"
       - "{{ php_pkg_prefix }}common"

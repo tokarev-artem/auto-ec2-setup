@@ -33,3 +33,7 @@ override.tf.json
 .terraformrc
 terraform.rc
 *.pem
+
+# e2e test artifacts
+tests/e2e/results/
+tests/**/.terraform.lock.hcl

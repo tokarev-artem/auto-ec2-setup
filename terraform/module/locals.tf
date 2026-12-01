@@ -1,5 +1,6 @@
 locals {
   # Select AMI based on architecture: arm64 uses the Graviton AMI, x86_64 uses the amd64 AMI.
+  # Canonical publishes 22.04 under hvm-ssd and newer releases under hvm-ssd-gp3; data.tf matches both.
   ami_id = var.architecture == "arm64" ? data.aws_ami.ubuntu_arm64.image_id : data.aws_ami.ubuntu_amd64.image_id
 
   tags = {
@@ -14,13 +15,7 @@ locals {
   )
 
   init_script = templatefile("${path.module}/cloud_init.sh.tpl", {
-    domain_name   = var.domain_name
-    php_version   = var.php_version
-    web_framework = var.web_framework
-    install_mysql = var.install_mysql
-
-    upstream_port  = var.upstream_port
-    nodejs_version = var.nodejs_version
+    ansible_repo_ref = var.ansible_repo_ref
 
     mysql_databases = jsonencode({
       mysql_databases = [
@@ -31,7 +26,6 @@ locals {
       ]
     })
 
-    # New: build all extra vars as JSON here
     extra_vars_json = jsonencode({
       domain_name   = var.domain_name
       php_version   = var.php_version
@@ -41,6 +35,11 @@ locals {
       # Only include Node.js vars when relevant
       upstream_port  = var.web_framework == "nodejs" ? var.upstream_port : null
       nodejs_version = var.web_framework == "nodejs" ? var.nodejs_version : null
+
+      # S3 backup target; all null when backup_s3 is not set
+      backup_s3_bucket = local.backup_s3_bucket
+      backup_s3_prefix = local.backup_s3_prefix
+      backup_s3_region = local.backup_s3_region
     })
   })
 }
