@@ -1,5 +1,6 @@
 locals {
   # Select AMI based on architecture: arm64 uses the Graviton AMI, x86_64 uses the amd64 AMI.
+  # Canonical publishes 22.04 under hvm-ssd and newer releases under hvm-ssd-gp3; data.tf matches both.
   ami_id = var.architecture == "arm64" ? data.aws_ami.ubuntu_arm64.image_id : data.aws_ami.ubuntu_amd64.image_id
 
   tags = {
