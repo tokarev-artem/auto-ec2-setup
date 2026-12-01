@@ -1,18 +1,22 @@
 # Off-instance backups. Both features are opt-in:
-#   - backup_s3_bucket: the nightly MySQL dumps are synced to S3 after each run
+#   - backup_s3: the nightly MySQL dumps are synced to S3 after each run
 #   - ebs_snapshot_retain_days: Data Lifecycle Manager snapshots the instance's volumes daily
 
-locals {
-  backup_s3_enabled = var.backup_s3_bucket != null
-  backup_s3_prefix  = coalesce(var.backup_s3_prefix, "mysql/${var.domain_name}")
-  ebs_snapshots_on  = var.ebs_snapshot_retain_days > 0
-  ebs_snapshot_tag  = "auto-ec2-setup:snapshots"
-  name_safe         = replace(var.domain_name, ".", "-")
-}
+data "aws_partition" "current" {}
+data "aws_region" "current" {}
 
-data "aws_s3_bucket" "backup" {
-  count  = local.backup_s3_enabled ? 1 : 0
-  bucket = var.backup_s3_bucket
+locals {
+  # backup_s3 is an object so that "is it set" is known at plan time even when
+  # the bucket name comes from a resource created in the same apply.
+  backup_s3_enabled = var.backup_s3 != null
+  backup_s3_bucket  = local.backup_s3_enabled ? var.backup_s3.bucket : null
+  backup_s3_prefix  = local.backup_s3_enabled ? coalesce(var.backup_s3.prefix, "mysql/${var.domain_name}") : null
+  backup_s3_region  = local.backup_s3_enabled ? coalesce(var.backup_s3.region, data.aws_region.current.region) : null
+  backup_s3_arn     = local.backup_s3_enabled ? "arn:${data.aws_partition.current.partition}:s3:::${local.backup_s3_bucket}" : null
+
+  ebs_snapshots_on = var.ebs_snapshot_retain_days > 0
+  ebs_snapshot_tag = "auto-ec2-setup:snapshots"
+  name_safe        = replace(var.domain_name, ".", "-")
 }
 
 data "aws_iam_policy_document" "backup_s3" {
@@ -21,7 +25,7 @@ data "aws_iam_policy_document" "backup_s3" {
   statement {
     sid       = "ListBackupPrefix"
     actions   = ["s3:ListBucket"]
-    resources = [data.aws_s3_bucket.backup[0].arn]
+    resources = [local.backup_s3_arn]
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
@@ -32,14 +36,14 @@ data "aws_iam_policy_document" "backup_s3" {
   statement {
     sid       = "WriteBackups"
     actions   = ["s3:PutObject", "s3:GetObject"]
-    resources = ["${data.aws_s3_bucket.backup[0].arn}/${local.backup_s3_prefix}/*"]
+    resources = ["${local.backup_s3_arn}/${local.backup_s3_prefix}/*"]
   }
 }
 
 resource "aws_iam_policy" "backup_s3" {
   count       = local.backup_s3_enabled ? 1 : 0
   name_prefix = substr("${local.name_safe}-backup-", 0, 38)
-  description = "Lets ${var.domain_name} upload MySQL backups to s3://${var.backup_s3_bucket}/${local.backup_s3_prefix}/"
+  description = "Lets ${var.domain_name} upload MySQL backups to S3"
   policy      = data.aws_iam_policy_document.backup_s3[0].json
   tags        = local.tags
 }

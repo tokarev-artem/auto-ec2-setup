@@ -140,7 +140,7 @@ module "case" {
   upstream_port            = each.value.upstream_port
   install_mysql            = each.value.install_mysql
   mysql_databases          = each.value.mysql_databases
-  backup_s3_bucket         = each.value.backup_s3 ? aws_s3_bucket.backups.bucket : null
+  backup_s3                = each.value.backup_s3 ? { bucket = aws_s3_bucket.backups.bucket } : null
   ebs_snapshot_retain_days = each.value.ebs_snapshot_retain_days
 }
 

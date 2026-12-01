@@ -47,7 +47,7 @@ Basic usage of this module is as follows:
     ubuntu_lts_version = "24.04"
 
     # Off-instance backups (both optional):
-    # backup_s3_bucket         = "my-backup-bucket" # existing bucket; needs create_iam_instance_profile = true
+    # backup_s3                = { bucket = "my-backup-bucket" } # existing bucket; needs create_iam_instance_profile = true
     # ebs_snapshot_retain_days = 7                  # daily EBS snapshots, kept 7 days
 
     root_block_device = ({
@@ -103,7 +103,7 @@ The instance configures itself on first boot via an Ansible playbook delivered t
 ### Backups
 Local MySQL dumps are kept in `/Backups/mysql/` on the instance. Two optional settings add copies that survive losing the instance:
 
-- **S3** (`backup_s3_bucket`): after each nightly dump, `/Backups/mysql/` is synced to `s3://<bucket>/<backup_s3_prefix>/` (default prefix `mysql/<domain_name>`). The bucket must already exist. The module grants the instance role write access to that prefix only. The sync never deletes from S3, so set a lifecycle rule on the bucket to expire old backups.
+- **S3** (`backup_s3 = { bucket = "...", prefix = "...", region = "..." }`; `prefix` and `region` are optional): after each nightly dump, `/Backups/mysql/` is synced to `s3://<bucket>/<prefix>/` (default prefix `mysql/<domain_name>`, default region the provider's). The bucket must already exist. The module grants the instance role write access to that prefix only. The sync never deletes from S3, so set a lifecycle rule on the bucket to expire old backups.
 - **EBS snapshots** (`ebs_snapshot_retain_days`): a Data Lifecycle Manager policy snapshots all of the instance's volumes daily at `ebs_snapshot_time` (UTC, default `03:00`) and keeps each snapshot for the given number of days.
 
 ### Nginx
@@ -144,7 +144,8 @@ sudo ansible-playbook setup.yml \
 | [aws_ami.ubuntu_arm64](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/ami) | data source |
 | [aws_iam_policy_document.backup_s3](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.dlm_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
-| [aws_s3_bucket.backup](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/s3_bucket) | data source |
+| [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
+| [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
 ## Inputs
 
 | Name | Description | Type | Default | Required |
@@ -152,8 +153,7 @@ sudo ansible-playbook setup.yml \
 | <a name="input_allow_ingress_ip"></a> [allow\_ingress\_ip](#input\_allow\_ingress\_ip) | IP address to allow ssh access to | `string` | n/a | yes |
 | <a name="input_ansible_repo_ref"></a> [ansible\_repo\_ref](#input\_ansible\_repo\_ref) | Git branch or tag of this repository that the instance clones on first boot to run the Ansible playbook. Pin to a tag for reproducible builds. | `string` | `"main"` | no |
 | <a name="input_architecture"></a> [architecture](#input\_architecture) | CPU architecture for the EC2 instance; valid values are x86\_64 and arm64 | `string` | `"x86_64"` | no |
-| <a name="input_backup_s3_bucket"></a> [backup\_s3\_bucket](#input\_backup\_s3\_bucket) | Name of an existing S3 bucket to copy the nightly MySQL backups to. Null disables S3 uploads. Requires create\_iam\_instance\_profile = true and install\_mysql = true. Configure retention with a lifecycle rule on the bucket. | `string` | `null` | no |
-| <a name="input_backup_s3_prefix"></a> [backup\_s3\_prefix](#input\_backup\_s3\_prefix) | Key prefix for backups in backup\_s3\_bucket, without leading or trailing slashes. Defaults to mysql/<domain\_name>. | `string` | `null` | no |
+| <a name="input_backup_s3"></a> [backup\_s3](#input\_backup\_s3) | Copy the nightly MySQL backups to an existing S3 bucket. Null disables S3 uploads. Requires create\_iam\_instance\_profile = true and install\_mysql = true. Configure retention with a lifecycle rule on the bucket. | <pre>object({<br/>    bucket = string<br/>    prefix = optional(string) # default: mysql/<domain_name>; no leading/trailing slash<br/>    region = optional(string) # default: the provider's region<br/>  })</pre> | `null` | no |
 | <a name="input_create_eip"></a> [create\_eip](#input\_create\_eip) | Whether to allocate an Elastic IP for the instance. Without one, the public IP changes when the instance is stopped and started. | `bool` | `true` | no |
 | <a name="input_create_iam_instance_profile"></a> [create\_iam\_instance\_profile](#input\_create\_iam\_instance\_profile) | Determines whether an IAM instance profile is created or to use an existing IAM instance profile | `bool` | `false` | no |
 | <a name="input_domain_name"></a> [domain\_name](#input\_domain\_name) | Domain name to init instance for | `string` | n/a | yes |

@@ -154,25 +154,23 @@ variable "create_eip" {
   default     = true
 }
 
-variable "backup_s3_bucket" {
-  type        = string
-  description = "Name of an existing S3 bucket to copy the nightly MySQL backups to. Null disables S3 uploads. Requires create_iam_instance_profile = true and install_mysql = true. Configure retention with a lifecycle rule on the bucket."
+variable "backup_s3" {
+  type = object({
+    bucket = string
+    prefix = optional(string) # default: mysql/<domain_name>; no leading/trailing slash
+    region = optional(string) # default: the provider's region
+  })
+  description = "Copy the nightly MySQL backups to an existing S3 bucket. Null disables S3 uploads. Requires create_iam_instance_profile = true and install_mysql = true. Configure retention with a lifecycle rule on the bucket."
   default     = null
 
   validation {
-    condition     = var.backup_s3_bucket == null || (var.create_iam_instance_profile && var.install_mysql)
-    error_message = "backup_s3_bucket requires create_iam_instance_profile = true and install_mysql = true."
+    condition     = var.backup_s3 == null || (var.create_iam_instance_profile && var.install_mysql)
+    error_message = "backup_s3 requires create_iam_instance_profile = true and install_mysql = true."
   }
-}
-
-variable "backup_s3_prefix" {
-  type        = string
-  description = "Key prefix for backups in backup_s3_bucket, without leading or trailing slashes. Defaults to mysql/<domain_name>."
-  default     = null
 
   validation {
-    condition     = var.backup_s3_prefix == null || can(regex("^[^/].*[^/]$", var.backup_s3_prefix))
-    error_message = "backup_s3_prefix must not start or end with a slash."
+    condition     = try(var.backup_s3.prefix == null, true) || can(regex("^[^/](.*[^/])?$", var.backup_s3.prefix))
+    error_message = "backup_s3.prefix must not start or end with a slash."
   }
 }
 

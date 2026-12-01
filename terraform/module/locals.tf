@@ -36,10 +36,10 @@ locals {
       upstream_port  = var.web_framework == "nodejs" ? var.upstream_port : null
       nodejs_version = var.web_framework == "nodejs" ? var.nodejs_version : null
 
-      # S3 backup target; null when backup_s3_bucket is not set
-      backup_s3_bucket = var.backup_s3_bucket
-      backup_s3_prefix = local.backup_s3_enabled ? local.backup_s3_prefix : null
-      backup_s3_region = local.backup_s3_enabled ? data.aws_s3_bucket.backup[0].bucket_region : null
+      # S3 backup target; all null when backup_s3 is not set
+      backup_s3_bucket = local.backup_s3_bucket
+      backup_s3_prefix = local.backup_s3_prefix
+      backup_s3_region = local.backup_s3_region
     })
   })
 }

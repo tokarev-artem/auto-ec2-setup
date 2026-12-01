@@ -16,7 +16,7 @@ output "ssh_key_name" {
 }
 
 output "backup_s3_uri" {
-  value       = local.backup_s3_enabled ? "s3://${var.backup_s3_bucket}/${local.backup_s3_prefix}/" : null
+  value       = local.backup_s3_enabled ? "s3://${local.backup_s3_bucket}/${local.backup_s3_prefix}/" : null
   description = "Where nightly MySQL backups are copied, or null when S3 backups are off"
 }
 
