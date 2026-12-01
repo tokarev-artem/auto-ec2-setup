@@ -82,8 +82,8 @@ if [ "$mysql" = true ]; then
   while read -r db user; do
     env=/var/www/credentials/$db.env
     check "credentials file $env is root:$group 0640" test "$(stat -c '%U:%G %a' "$env")" = "root:$group 640"
-    # shellcheck disable=SC1090
-    check "$user can log in to $db" bash -c ". '$env' && MYSQL_PWD=\"\$DB_PASSWORD\" mysql -u \"\$DB_USER\" -N -e 'select 1' \"\$DB_NAME\""
+    # --no-defaults: otherwise root's password from /root/.my.cnf overrides MYSQL_PWD
+    check "$user can log in to $db" bash -c ". '$env' && MYSQL_PWD=\"\$DB_PASSWORD\" mysql --no-defaults -u \"\$DB_USER\" -N -e 'select 1' \"\$DB_NAME\""
   done < <(jq -r '.mysql_databases[] | "\(.name) \(.user)"' "$vars_dir/mysql_vars.json")
 
   check "backup wrapper runs" /root/bin/mysql-backup.sh
