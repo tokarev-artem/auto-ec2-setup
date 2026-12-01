@@ -9,7 +9,7 @@ apt-get install -yqq ansible git snapd jq
 
 echo "STEP 2 - clone repo"
 cd /root
-git clone https://github.com/tokarev-artem/auto-ec2-setup.git -b v2
+git clone --depth 1 -b "${ansible_repo_ref}" https://github.com/tokarev-artem/auto-ec2-setup.git
 cd auto-ec2-setup/ansible/
 
 echo "STEP 3 - create tmp file"

@@ -93,7 +93,8 @@ content: |-
   ### MySQL
   - Installed when `install_mysql = true` (default).
   - Root password is auto-generated and saved to `/root/.my.cnf`.
-  - Per-database user passwords are saved to `/var/www/vhosts/<dbname>/.db_credentials`.
+  - Per-database credentials are saved to `/var/www/credentials/<dbname>.env`, readable by the app's group (`www-data`, or `nodeapp` for Node.js).
+  - Generated passwords are kept in `/root/.mysql-secrets/`, so re-running the playbook does not change them.
   - A read-only backup user is created automatically.
   - A backup script is placed at `/root/bin/mysql-maint.sh` and scheduled as a midnight cron job.
 
@@ -115,7 +116,7 @@ content: |-
   {{ .Inputs }}
   {{ .Outputs }}
 output:
-  file: README.md
+  file: ../../README.md
   mode: inject
   template: |-
       <!-- BEGIN_AUTOMATED_TF_DOCS_BLOCK -->

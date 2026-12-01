@@ -4,6 +4,7 @@ variable "domain_name" {
 }
 
 variable "instance_type" {
+  type        = string
   default     = "t3.medium"
   description = "The instance type"
 }
@@ -14,6 +15,7 @@ variable "vpc_id" {
 }
 
 variable "subnet_id" {
+  type        = string
   description = "VPC subnet id to create the instance in"
 }
 
@@ -88,8 +90,9 @@ variable "mysql_databases" {
   }))
   description = <<-EOT
     List of MySQL databases and users to create. Each entry creates one database
-    and one user with full privileges on that database.
-    If password is omitted or empty, a random 20-character password is generated.
+    and one user with full privileges on that database. A random 20-character
+    password is generated for each user and written to
+    /var/www/credentials/<name>.env on the instance.
     Example:
       mysql_databases = [
         { name = "appdb",   user = "appuser" },
@@ -97,6 +100,22 @@ variable "mysql_databases" {
       ]
   EOT
   default     = []
+
+  validation {
+    condition     = length(distinct([for db in var.mysql_databases : db.name])) == length(var.mysql_databases)
+    error_message = "Each mysql_databases entry must use a unique database name."
+  }
+
+  validation {
+    condition     = length(distinct([for db in var.mysql_databases : db.user])) == length(var.mysql_databases)
+    error_message = "Each mysql_databases entry must use a unique user (a user's privileges are replaced by the last entry that names it)."
+  }
+}
+
+variable "ansible_repo_ref" {
+  type        = string
+  description = "Git branch or tag of this repository that the instance clones on first boot to run the Ansible playbook. Pin to a tag for reproducible builds."
+  default     = "main"
 }
 
 variable "ubuntu_lts_version" {

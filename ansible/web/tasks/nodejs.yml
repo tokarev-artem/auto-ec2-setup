@@ -52,6 +52,7 @@
     mode: "0644"
     owner: "nodeapp"
     group: "nodeapp"
+  notify: Restart nodejs
 
 - name: Create systemd service for Node app
   copy:
@@ -66,12 +67,14 @@
       Type=simple
       User=nodeapp
       WorkingDirectory=/home/nodeapp/app
+      Environment=PORT={{ upstream_port }}
       ExecStart=/bin/bash -c 'source /home/nodeapp/.nvm/nvm.sh && node server.js'
       Restart=always
       RestartSec=5
 
       [Install]
       WantedBy=multi-user.target
+  notify: Restart nodejs
 
 - name: Reload systemd
   systemd:

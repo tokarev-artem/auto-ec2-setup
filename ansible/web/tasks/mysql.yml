@@ -17,8 +17,79 @@
     state: started
     enabled: yes
 
+# Generated passwords are stored under /root/.mysql-secrets/ by the password
+# lookup and reused on later runs, so re-running the playbook keeps them stable.
+- name: Create secrets directory
+  file:
+    path: /root/.mysql-secrets
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+# If a password file is missing (instance set up before /root/.mysql-secrets
+# existed, or the directory was lost), fill it from the password the install
+# already uses, so the lookups below don't generate a new one MySQL doesn't know.
+- name: Recover root password from /root/.my.cnf
+  shell: |
+    set -eu
+    umask 077
+    pw=$(sed -n "s/^password='\\(.*\\)'$/\\1/p" /root/.my.cnf | head -n1)
+    if [ -z "$pw" ]; then
+      echo "/root/.my.cnf exists but has no password line; refusing to generate a new root password" >&2
+      exit 1
+    fi
+    printf '%s\n' "$pw" > /root/.mysql-secrets/root
+  args:
+    creates: /root/.mysql-secrets/root
+    removes: /root/.my.cnf
+  no_log: true
+
+- name: Recover backup user password from the backup script
+  shell: |
+    set -eu
+    umask 077
+    pw=$(sed -n "s/^DB_PASS='\\(.*\\)'$/\\1/p" /root/bin/mysql-maint.sh | head -n1)
+    if [ -n "$pw" ]; then printf '%s\n' "$pw" > /root/.mysql-secrets/backup; fi
+  args:
+    creates: /root/.mysql-secrets/backup
+    removes: /root/bin/mysql-maint.sh
+  no_log: true
+
+- name: Recover database user passwords from existing credentials files
+  shell: |
+    set -eu
+    umask 077
+    for f in /var/www/credentials/{{ item.name | quote }}.env /var/www/vhosts/{{ item.name | quote }}/.db_credentials; do
+      [ -f "$f" ] || continue
+      grep -qxF {{ ('DB_USER=' ~ item.user) | quote }} "$f" || continue
+      pw=$(sed -n 's/^DB_PASSWORD=//p' "$f" | head -n1)
+      if [ -n "$pw" ]; then
+        printf '%s\n' "$pw" > /root/.mysql-secrets/user_{{ item.user | quote }}
+        break
+      fi
+    done
+  args:
+    creates: "/root/.mysql-secrets/user_{{ item.user }}"
+  loop: "{{ mysql_databases }}"
+  loop_control:
+    label: "{{ item.user }}@{{ item.name }}"
+  no_log: true
+
+- name: Load or generate MySQL root password
+  set_fact:
+    root_pass: "{{ lookup('password', '/root/.mysql-secrets/root length=15 chars=ascii_letters,digits,!@#$%^*()-=+_') }}"
+  no_log: true
+
+- name: Check whether the MySQL root password is already set
+  stat:
+    path: /root/.my.cnf
+  register: root_my_cnf
+
 - name: Set MySQL root password
-  ansible.mysql.mysql_user:
+  when: not root_my_cnf.stat.exists
+  no_log: true
+  community.mysql.mysql_user:
     login_host: localhost
     login_user: root
     login_password: ''
@@ -36,13 +107,13 @@
     group: root
     mode: '0600'
 
-- name: Generate backup user password
+- name: Load or generate backup user password
   set_fact:
-    backup_pass: "{{ lookup('password', '/dev/null length=20 chars=ascii_letters,digits') }}"
+    backup_pass: "{{ lookup('password', '/root/.mysql-secrets/backup length=20 chars=ascii_letters,digits') }}"
   no_log: true
 
 - name: Create backup user with read-only dump privileges on all databases
-  ansible.mysql.mysql_user:
+  community.mysql.mysql_user:
     name: backup
     plugin: caching_sha2_password
     plugin_auth_string: "{{ backup_pass }}"
@@ -51,18 +122,18 @@
   no_log: true
 
 - name: Create databases
-  ansible.mysql.mysql_db:
+  community.mysql.mysql_db:
     name: "{{ item.name }}"
     state: present
   loop: "{{ mysql_databases }}"
   loop_control:
     label: "{{ item.name }}"
 
-- name: Generate database user passwords
+- name: Load or generate database user passwords
   set_fact:
     db_user_passwords: >-
       {{ db_user_passwords | default({}) | combine({
-           item.user: lookup('password', '/dev/null length=20 chars=ascii_letters,digits')
+           item.user: lookup('password', '/root/.mysql-secrets/user_' ~ item.user ~ ' length=20 chars=ascii_letters,digits')
          }) }}
   loop: "{{ mysql_databases }}"
   loop_control:
@@ -70,7 +141,7 @@
   no_log: true
 
 - name: Create database users
-  ansible.mysql.mysql_user:
+  community.mysql.mysql_user:
     name: "{{ item.user }}"
     plugin: caching_sha2_password
     plugin_auth_string: "{{ db_user_passwords[item.user] }}"
@@ -81,31 +152,42 @@
     label: "{{ item.user }}@{{ item.name }}"
   no_log: true
 
-- name: Ensure vhost directory exists for credentials file
+# Credentials live outside the web root, readable by the group the app runs as.
+- name: Set credentials group
+  set_fact:
+    db_credentials_group: "{{ 'nodeapp' if web_framework == 'nodejs' else 'www-data' }}"
+
+- name: Create credentials directory
   file:
-    path: "/var/www/vhosts/{{ item.name }}"
+    path: /var/www/credentials
     state: directory
     owner: root
-    group: root
-    mode: '0755'
-  loop: "{{ mysql_databases }}"
-  loop_control:
-    label: "{{ item.name }}"
+    group: "{{ db_credentials_group }}"
+    mode: '0750'
 
-- name: Write database credentials to vhost directory
+- name: Write database credentials
   copy:
-    dest: "/var/www/vhosts/{{ item.name }}/.db_credentials"
+    dest: "/var/www/credentials/{{ item.name }}.env"
     content: |
+      DB_HOST=localhost
       DB_NAME={{ item.name }}
       DB_USER={{ item.user }}
       DB_PASSWORD={{ db_user_passwords[item.user] }}
     owner: root
-    group: root
+    group: "{{ db_credentials_group }}"
     mode: '0640'
   loop: "{{ mysql_databases }}"
   loop_control:
     label: "{{ item.name }}"
   no_log: true
+
+- name: Remove credentials files from the old location
+  file:
+    path: "/var/www/vhosts/{{ item.name }}/.db_credentials"
+    state: absent
+  loop: "{{ mysql_databases }}"
+  loop_control:
+    label: "{{ item.name }}"
 
 - name: Create a directory for backup script
   file:

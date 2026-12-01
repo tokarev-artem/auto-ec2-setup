@@ -14,13 +14,7 @@ locals {
   )
 
   init_script = templatefile("${path.module}/cloud_init.sh.tpl", {
-    domain_name   = var.domain_name
-    php_version   = var.php_version
-    web_framework = var.web_framework
-    install_mysql = var.install_mysql
-
-    upstream_port  = var.upstream_port
-    nodejs_version = var.nodejs_version
+    ansible_repo_ref = var.ansible_repo_ref
 
     mysql_databases = jsonencode({
       mysql_databases = [
@@ -31,7 +25,6 @@ locals {
       ]
     })
 
-    # New: build all extra vars as JSON here
     extra_vars_json = jsonencode({
       domain_name   = var.domain_name
       php_version   = var.php_version

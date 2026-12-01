@@ -45,6 +45,7 @@ module "ec2_instance" {
   instance_type               = local.effective_instance_type
   key_name                    = aws_key_pair.this.key_name
   associate_public_ip_address = true
+  create_security_group       = false
   vpc_security_group_ids      = [module.security_group.id]
   subnet_id                   = var.subnet_id
   user_data                   = local.init_script

@@ -1,7 +1,9 @@
 <!-- BEGIN_AUTOMATED_TF_DOCS_BLOCK -->
 ## Requirements
 
-No requirements.
+| Name | Version |
+|------|---------|
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
 ## Usage
 
 Basic usage of this module is as follows:
@@ -86,7 +88,8 @@ The instance configures itself on first boot via an Ansible playbook delivered t
 ### MySQL
 - Installed when `install_mysql = true` (default).
 - Root password is auto-generated and saved to `/root/.my.cnf`.
-- Per-database user passwords are saved to `/var/www/vhosts/<dbname>/.db_credentials`.
+- Per-database credentials are saved to `/var/www/credentials/<dbname>.env`, readable by the app's group (`www-data`, or `nodeapp` for Node.js).
+- Generated passwords are kept in `/root/.mysql-secrets/`, so re-running the playbook does not change them.
 - A read-only backup user is created automatically.
 - A backup script is placed at `/root/bin/mysql-maint.sh` and scheduled as a midnight cron job.
 
@@ -106,11 +109,39 @@ cat /var/log/cloud-init-output.log
 
 ## Resources
 
-No resources.
+| Name | Type |
+|------|------|
+| [aws_key_pair.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/key_pair) | resource |
+| [local_file.cloud_pem](https://registry.terraform.io/providers/hashicorp/local/latest/docs/resources/file) | resource |
+| [tls_private_key.this](https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/private_key) | resource |
+| [aws_ami.ubuntu_amd64](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/ami) | data source |
+| [aws_ami.ubuntu_arm64](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/ami) | data source |
 ## Inputs
 
-No inputs.
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| <a name="input_allow_ingress_ip"></a> [allow\_ingress\_ip](#input\_allow\_ingress\_ip) | IP address to allow ssh access to | `string` | n/a | yes |
+| <a name="input_ansible_repo_ref"></a> [ansible\_repo\_ref](#input\_ansible\_repo\_ref) | Git branch or tag of this repository that the instance clones on first boot to run the Ansible playbook. Pin to a tag for reproducible builds. | `string` | `"main"` | no |
+| <a name="input_architecture"></a> [architecture](#input\_architecture) | CPU architecture for the EC2 instance; valid values are x86\_64 and arm64 | `string` | `"x86_64"` | no |
+| <a name="input_create_iam_instance_profile"></a> [create\_iam\_instance\_profile](#input\_create\_iam\_instance\_profile) | Determines whether an IAM instance profile is created or to use an existing IAM instance profile | `bool` | `false` | no |
+| <a name="input_domain_name"></a> [domain\_name](#input\_domain\_name) | Domain name to init instance for | `string` | n/a | yes |
+| <a name="input_install_mysql"></a> [install\_mysql](#input\_install\_mysql) | Whether to install MySQL and create databases/users | `bool` | `true` | no |
+| <a name="input_instance_type"></a> [instance\_type](#input\_instance\_type) | The instance type | `string` | `"t3.medium"` | no |
+| <a name="input_mysql_databases"></a> [mysql\_databases](#input\_mysql\_databases) | List of MySQL databases and users to create. Each entry creates one database<br/>and one user with full privileges on that database. A random 20-character<br/>password is generated for each user and written to<br/>/var/www/credentials/<name>.env on the instance.<br/>Example:<br/>  mysql\_databases = [<br/>    { name = "appdb",   user = "appuser" },<br/>    { name = "testdb",  user = "testuser" }<br/>  ] | <pre>list(object({<br/>    name = string<br/>    user = string<br/>  }))</pre> | `[]` | no |
+| <a name="input_nodejs_version"></a> [nodejs\_version](#input\_nodejs\_version) | Node.js version to install via nvm when web\_framework = "nodejs" (e.g. "20" for Node.js 20 LTS) | `string` | `"20"` | no |
+| <a name="input_php_version"></a> [php\_version](#input\_php\_version) | PHP version to install | `string` | `"8.4"` | no |
+| <a name="input_root_block_device"></a> [root\_block\_device](#input\_root\_block\_device) | Root block device parameters | `any` | n/a | yes |
+| <a name="input_subnet_id"></a> [subnet\_id](#input\_subnet\_id) | VPC subnet id to create the instance in | `string` | n/a | yes |
+| <a name="input_ubuntu_lts_version"></a> [ubuntu\_lts\_version](#input\_ubuntu\_lts\_version) | Ubuntu version | `string` | `"24.04"` | no |
+| <a name="input_upstream_port"></a> [upstream\_port](#input\_upstream\_port) | Local TCP port that the Node.js process listens on (used when web\_framework = "nodejs") | `number` | `3000` | no |
+| <a name="input_vpc_id"></a> [vpc\_id](#input\_vpc\_id) | VPC ID to create instance and security group in | `string` | n/a | yes |
+| <a name="input_web_framework"></a> [web\_framework](#input\_web\_framework) | Web framework to configure nginx for; valid values are php, nodejs, and static | `string` | `"php"` | no |
 ## Outputs
 
-No outputs.
+| Name | Description |
+|------|-------------|
+| <a name="output_ec2_instance_id"></a> [ec2\_instance\_id](#output\_ec2\_instance\_id) | EC2 instance ID |
+| <a name="output_ec2_instance_ip"></a> [ec2\_instance\_ip](#output\_ec2\_instance\_ip) | EC2 public IP |
+| <a name="output_security_group_id"></a> [security\_group\_id](#output\_security\_group\_id) | EC2 instance security group ID |
+| <a name="output_ssh_key_name"></a> [ssh\_key\_name](#output\_ssh\_key\_name) | SSH key name |
 <!-- END_AUTOMATED_TF_DOCS_BLOCK -->
